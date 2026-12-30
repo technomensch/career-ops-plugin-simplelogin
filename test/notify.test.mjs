@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, lstatSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import plugin from '../index.mjs';
 
 const HEADER = 'company\talias\talias_id\tcreated';
@@ -657,6 +658,40 @@ test('create saves an earlier alias that has no random word', async () => {
   await run('create Acme | acme | own.test');
   assert.equal(posted().length, 0);
   assert.match(readFileSync(store, 'utf8'), /acme@own\.test/);
+});
+
+test('running a create with new again saves the alias it already made', async () => {
+  const { run, posted, store } = setup({ aliases: [{ id: 5, email: 'acme.w1@pass.test', note: 'created by career-ops plugin: Acme', enabled: true }] });
+  await run('create Acme | acme | pass.test | new');
+  assert.equal(posted().length, 0);
+  assert.match(readFileSync(store, 'utf8'), /acme\.w1@pass\.test/);
+});
+
+const withTracker = async (value, work) => {
+  const before = process.env.CAREER_OPS_TRACKER;
+  process.env.CAREER_OPS_TRACKER = value;
+  try { await work(); } finally {
+    if (before === undefined) delete process.env.CAREER_OPS_TRACKER; else process.env.CAREER_OPS_TRACKER = before;
+  }
+};
+const sheet = (company) => `| # | Company | Score | Status |\n|---|---|---|---|\n| 7 | ${company} | 4/5 | Evaluated |\n`;
+
+test('a tracker number is read from the tracker CAREER_OPS_TRACKER names', async () => {
+  const moved = path.join(mkdtempSync(path.join(tmpdir(), 'sl-')), 'moved.md');
+  writeFileSync(moved, sheet('Globex'));
+  // A relative value is anchored to the career-ops folder, two above the plugin.
+  const code = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  for (const value of [moved, path.relative(code, moved)]) {
+    const { run, posted } = setup({ tracker: sheet('Acme') });
+    await withTracker(value, () => run('create 7'));
+    assert.equal(JSON.parse(posted()[0].opts.body).alias_prefix, 'globex', value);
+  }
+});
+
+test('a CAREER_OPS_TRACKER that is missing does not fall back to another tracker', async () => {
+  const { run, posted } = setup({ tracker: sheet('Acme') });
+  await withTracker('/nowhere/tracker.md', () => assert.rejects(run('create 7'), /no tracker found \(\/nowhere\/tracker\.md\)/));
+  assert.equal(posted().length, 0);
 });
 
 test('use refuses a disabled alias', async () => {

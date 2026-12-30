@@ -3,6 +3,7 @@
 
 import { readFileSync, appendFileSync, writeFileSync, mkdirSync, realpathSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const API = 'https://app.simplelogin.io';
 const HEADER = 'company\talias\talias_id\tcreated';
@@ -240,17 +241,28 @@ function setupRule(ctx, confirmed) {
   ctx.log('Step 2 of 2 completed. Setup is done.');
 }
 
+// The folder career-ops is in: the plugin is installed two levels below it.
+const CODE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// The same order career-ops uses: CAREER_OPS_TRACKER, then the two default places.
+function trackerFiles(dataRoot) {
+  const moved = process.env.CAREER_OPS_TRACKER?.trim();
+  if (moved) return [path.resolve(CODE_ROOT, moved)];
+  return ['data/applications.md', 'applications.md'].map((rel) => path.join(dataRoot, rel));
+}
+
 function readTracker(dataRoot) {
+  const files = trackerFiles(dataRoot);
   let text;
-  for (const rel of ['data/applications.md', 'applications.md']) {
+  for (const file of files) {
     try {
-      text = readFileSync(path.join(dataRoot, rel), 'utf8');
+      text = readFileSync(file, 'utf8');
       break;
     } catch (err) {
       if (err.code !== 'ENOENT' && err.code !== 'ENOTDIR') throw err;
     }
   }
-  if (text === undefined) throw new Error('no tracker found (data/applications.md)');
+  if (text === undefined) throw new Error(`no tracker found (${process.env.CAREER_OPS_TRACKER?.trim() ? files[0] : 'data/applications.md'})`);
   const table = text.split(/\r?\n/).filter((l) => l.startsWith('|')).map((l) => l.split('|').slice(1).map(clean));
   const head = (table[0] ?? []).map((c) => c.toLowerCase());
   const [company, score, status] = ['company', 'score', 'status'].map((n) => head.indexOf(n));
@@ -663,7 +675,7 @@ export default {
       const [local, at] = earlier?.email.toLowerCase().split('@') ?? [];
       const made = suffix.suffix.startsWith('@') ? local
         : local?.includes('.') ? local.slice(0, local.lastIndexOf('.')) : undefined;
-      if (earlier?.enabled && !force && at === domain.toLowerCase() && made === value) {
+      if (earlier?.enabled && at === domain.toLowerCase() && made === value) {
         save(file, company, earlier.email, earlier.id);
         ctx.log(`This alias was made for ${company} earlier but not saved. It is saved now; nothing new was created.`);
         if (entries.length > 1) return void ctx.log(`have: ${company} -> ${earlier.email}`);

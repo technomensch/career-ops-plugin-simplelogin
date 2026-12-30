@@ -1,7 +1,7 @@
 {
   "id": "simplelogin",
   "name": "simplelogin",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "apiVersion": 1,
   "description": "Generate a SimpleLogin email alias per company for tailored CVs and applications, using your own SimpleLogin or Proton account.",
   "hooks": [
