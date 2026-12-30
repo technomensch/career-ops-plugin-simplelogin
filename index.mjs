@@ -641,6 +641,15 @@ export default {
       const check = await search(noteFor(company));
       const earlier = check.found.find((a) => key(a.note ?? '') === key(noteFor(company)));
       if (!earlier && !check.complete) throw new Refusal(`could not check for an earlier ${company} alias: find it in SimpleLogin and run use`);
+      // The host can stop the plugin before SimpleLogin's reply arrives, leaving
+      // an alias that was made but not saved. Save it when it is the one asked for.
+      if (earlier?.enabled && !force && named(earlier.email.split('@')[0].toLowerCase(), value)) {
+        save(file, company, earlier.email, earlier.id);
+        ctx.log(`This alias was made for ${company} earlier but not saved. It is saved now; nothing new was created.`);
+        if (entries.length > 1) return void ctx.log(`have: ${company} -> ${earlier.email}`);
+        ctx.log(`simplelogin alias: ${earlier.email}`);
+        return void ctx.log(useNote(company));
+      }
       if (earlier) {
         const fix = earlier.enabled
           ? `. To reuse it:\n${command(`use ${company} | ${earlier.email}`) ?? unsafeNote(company)}`

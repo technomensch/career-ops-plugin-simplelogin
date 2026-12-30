@@ -558,11 +558,24 @@ test('create with only a company uses the template prefix', async () => {
   assert.equal(JSON.parse(posted()[0].opts.body).alias_prefix, 'qzbrick');
 });
 
-test('create refuses when the plugin already made one for the company', async () => {
+test('create records the alias it made earlier but never heard back about', async () => {
+  const lost = { id: 5, email: 'acme.lost1@pass.test', note: 'created by career-ops plugin: Acme', enabled: true };
+  const { run, lines, posted, store } = setup({ aliases: [lost] });
+  await run('create Acme');
+  assert.equal(posted().length, 0);
+  assert.match(readFileSync(store, 'utf8'), /^Acme\tacme\.lost1@pass\.test\t5\t/m);
+  assert.deepEqual(lines, [
+    'This alias was made for Acme earlier but not saved. It is saved now; nothing new was created.',
+    'simplelogin alias: acme.lost1@pass.test',
+    'Use this address on your resume and application for Acme.',
+  ]);
+});
+
+test('create does not swap in an earlier alias with a different name', async () => {
   const { run, posted, store } = setup({ aliases: [
     { id: 5, email: 'acme.lost1@pass.test', note: 'created by career-ops plugin: Acme', enabled: true },
   ] });
-  await assert.rejects(run('create Acme'), /already exists[\s\S]*To reuse it/);
+  await assert.rejects(run('create Acme | jobs'), /already exists[\s\S]*To reuse it/);
   assert.equal(posted().length, 0);
   assert.equal(existsSync(store), false);
 });
@@ -595,7 +608,7 @@ test('prefixes drop accents, stay within 40 and are never empty', async () => {
 
 test('the reuse command is quoted safely and a disabled one says to enable it', async () => {
   const made = (enabled) => ({ id: 5, email: 'oreilly.w1@pass.test', note: "created by career-ops plugin: O'Reilly", enabled });
-  await assert.rejects(setup({ aliases: [made(true)] }).run("create O'Reilly"), (err) => err.message.includes(`notify "use O'Reilly | oreilly.w1@pass.test"`));
+  await assert.rejects(setup({ aliases: [made(true)] }).run("create O'Reilly | jobs"), (err) => err.message.includes(`notify "use O'Reilly | oreilly.w1@pass.test"`));
   await assert.rejects(setup({ aliases: [made(false)] }).run("create O'Reilly"), /disabled: enable it/);
 });
 
@@ -763,7 +776,7 @@ test('create finds its earlier alias in an account with many similar ones', asyn
   const aliases = Array.from({ length: 230 }, (_, i) => ({ id: i, email: `x${i}@pass.test`, enabled: true }));
   aliases.push({ id: 999, email: 'x.old@pass.test', note: 'created by career-ops plugin: X', enabled: true });
   const { run, posted } = setup({ aliases });
-  await assert.rejects(run('create X'), /already exists/);
+  await run('create X');
   assert.equal(posted().length, 0);
 });
 

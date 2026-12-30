@@ -129,6 +129,9 @@ same name. The alias is still created exactly as you type it.
 When you already have it, nothing is created: it prints a `use` command, and a
 `create ... | new` command if you want a second one.
 
+If a `create` is cut off before SimpleLogin answers, run the same `create`
+again: the alias it already made is saved, and no second one is created.
+
 Then run `pending` again. Use `pending 2` only if you created nothing.
 
 ### Picking companies by tracker number
