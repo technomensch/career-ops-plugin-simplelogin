@@ -580,6 +580,15 @@ test('create does not swap in an earlier alias with a different name', async () 
   assert.equal(existsSync(store), false);
 });
 
+test('create does not swap in an earlier alias on a different domain', async () => {
+  const { run, posted, store } = setup({ aliases: [
+    { id: 5, email: 'acme.lost1@pass.test', note: 'created by career-ops plugin: Acme', enabled: true },
+  ] });
+  await assert.rejects(run('create Acme | acme | other.test'), /already exists[\s\S]*To reuse it/);
+  assert.equal(posted().length, 0);
+  assert.equal(existsSync(store), false);
+});
+
 test('use refuses a disabled alias', async () => {
   const { run, store } = setup({ aliases: [{ id: 9, email: 'old@pass.test', enabled: false }] });
   await assert.rejects(run('use Acme | old@pass.test'), /disabled/);

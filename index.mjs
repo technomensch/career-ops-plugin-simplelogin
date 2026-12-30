@@ -643,7 +643,8 @@ export default {
       if (!earlier && !check.complete) throw new Refusal(`could not check for an earlier ${company} alias: find it in SimpleLogin and run use`);
       // The host can stop the plugin before SimpleLogin's reply arrives, leaving
       // an alias that was made but not saved. Save it when it is the one asked for.
-      if (earlier?.enabled && !force && named(earlier.email.split('@')[0].toLowerCase(), value)) {
+      const [local, at] = earlier?.email.toLowerCase().split('@') ?? [];
+      if (earlier?.enabled && !force && at === domain.toLowerCase() && named(local, value)) {
         save(file, company, earlier.email, earlier.id);
         ctx.log(`This alias was made for ${company} earlier but not saved. It is saved now; nothing new was created.`);
         if (entries.length > 1) return void ctx.log(`have: ${company} -> ${earlier.email}`);
