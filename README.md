@@ -150,6 +150,7 @@ node plugins.mjs run simplelogin notify "create 34 | bellmoss"
 - Run `draft` first: `create` makes the aliases straight away.
 - A custom name or domain goes with one number at a time, as does `use`.
 - A number that is not in your tracker stops the command before anything is done.
+- The tracker is the one career-ops uses, including a `CAREER_OPS_TRACKER` setting.
 - A company that already has an alias is skipped and the others are created.
 - SimpleLogin allows 5 new aliases a minute. With more than 5, the plugin
   creates 5 and prints the command for the rest: wait a minute, then run it.
