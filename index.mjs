@@ -3,7 +3,6 @@
 
 import { readFileSync, appendFileSync, writeFileSync, mkdirSync, realpathSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 const API = 'https://app.simplelogin.io';
 const HEADER = 'company\talias\talias_id\tcreated';
@@ -241,13 +240,12 @@ function setupRule(ctx, confirmed) {
   ctx.log('Step 2 of 2 completed. Setup is done.');
 }
 
-// The folder career-ops is in: the plugin is installed two levels below it.
-const CODE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-
 // The same order career-ops uses: CAREER_OPS_TRACKER, then the two default places.
 function trackerFiles(dataRoot) {
   const moved = process.env.CAREER_OPS_TRACKER?.trim();
-  if (moved) return [path.resolve(CODE_ROOT, moved)];
+  // career-ops anchors a relative path to its code folder, where plugins.mjs is.
+  // The plugin itself is installed in the data folder, which can be elsewhere.
+  if (moved) return [path.resolve(path.dirname(process.argv[1]), moved)];
   return ['data/applications.md', 'applications.md'].map((rel) => path.join(dataRoot, rel));
 }
 
