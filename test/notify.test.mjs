@@ -2,7 +2,6 @@ import { strict as assert } from 'node:assert';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, lstatSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import plugin from '../index.mjs';
 
 const HEADER = 'company\talias\talias_id\tcreated';
@@ -679,13 +678,18 @@ const sheet = (company) => `| # | Company | Score | Status |\n|---|---|---|---|\
 test('a tracker number is read from the tracker CAREER_OPS_TRACKER names', async () => {
   const moved = path.join(mkdtempSync(path.join(tmpdir(), 'sl-')), 'moved.md');
   writeFileSync(moved, sheet('Globex'));
-  // A relative value is anchored to the career-ops folder, two above the plugin.
-  const code = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-  for (const value of [moved, path.relative(code, moved)]) {
-    const { run, posted } = setup({ tracker: sheet('Acme') });
-    await withTracker(value, () => run('create 7'));
-    assert.equal(JSON.parse(posted()[0].opts.body).alias_prefix, 'globex', value);
-  }
+  // A relative value is anchored to the career-ops code folder, where plugins.mjs
+  // runs from. That is not where the plugin or the user's data is installed.
+  const code = mkdtempSync(path.join(tmpdir(), 'sl-code-'));
+  const script = process.argv[1];
+  process.argv[1] = path.join(code, 'plugins.mjs');
+  try {
+    for (const value of [moved, path.relative(code, moved)]) {
+      const { run, posted } = setup({ tracker: sheet('Acme') });
+      await withTracker(value, () => run('create 7'));
+      assert.equal(JSON.parse(posted()[0].opts.body).alias_prefix, 'globex', value);
+    }
+  } finally { process.argv[1] = script; }
 });
 
 test('a CAREER_OPS_TRACKER that is missing does not fall back to another tracker', async () => {
