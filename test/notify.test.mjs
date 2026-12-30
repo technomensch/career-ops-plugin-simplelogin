@@ -630,6 +630,35 @@ test('the rule allows one rerun after no answer', async () => {
   assert.match(ruleText(), /did not answer[\s\S]*once more/);
 });
 
+test('create saves only an earlier alias with exactly the prefix asked for', async () => {
+  for (const email of ['acme.jobs.w1@pass.test', 'ac.me.w1@pass.test', 'acme@pass.test']) {
+    const { run, posted, store } = setup({ aliases: [{ id: 5, email, note: 'created by career-ops plugin: Acme', enabled: true }] });
+    await assert.rejects(run('create Acme'), /already exists[\s\S]*To reuse it/, email);
+    assert.equal(posted().length, 0);
+    assert.equal(existsSync(store), false, email);
+  }
+});
+
+test('create does not shorten an alias with no dot to fit the prefix', async () => {
+  const { run, store } = setup({ aliases: [{ id: 5, email: 'acme@pass.test', note: 'created by career-ops plugin: Acme', enabled: true }] });
+  await assert.rejects(run('create Acme | acm'), /already exists/);
+  assert.equal(existsSync(store), false);
+});
+
+test('create saves an earlier alias whose prefix has a dot', async () => {
+  const { run, posted, store } = setup({ aliases: [{ id: 5, email: 'acme.jobs.w1@pass.test', note: 'created by career-ops plugin: Acme', enabled: true }] });
+  await run('create Acme | acme.jobs');
+  assert.equal(posted().length, 0);
+  assert.match(readFileSync(store, 'utf8'), /acme\.jobs\.w1@pass\.test/);
+});
+
+test('create saves an earlier alias that has no random word', async () => {
+  const { run, posted, store } = setup({ aliases: [{ id: 5, email: 'acme@own.test', note: 'created by career-ops plugin: Acme', enabled: true }] });
+  await run('create Acme | acme | own.test');
+  assert.equal(posted().length, 0);
+  assert.match(readFileSync(store, 'utf8'), /acme@own\.test/);
+});
+
 test('use refuses a disabled alias', async () => {
   const { run, store } = setup({ aliases: [{ id: 9, email: 'old@pass.test', enabled: false }] });
   await assert.rejects(run('use Acme | old@pass.test'), /disabled/);
