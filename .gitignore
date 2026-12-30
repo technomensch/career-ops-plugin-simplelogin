@@ -1,0 +1,5 @@
+# KMGraph notes (private)
+knowledge/
+
+# Local secrets (template: .env.example)
+.env
