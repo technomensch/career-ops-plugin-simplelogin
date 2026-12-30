@@ -124,13 +124,14 @@ node plugins.mjs run simplelogin notify "use Acme | acme.word123@passmail.net"
 ```
 
 If you change the name, the plugin searches your account for the new one first.
-`.` `_` and `-` are ignored while looking, so `qz-brick` and `qzbrick` are the
+`.` `_` and `-` are ignored while looking, so `bell-moss` and `bellmoss` are the
 same name. The alias is still created exactly as you type it.
 When you already have it, nothing is created: it prints a `use` command, and a
-`create ... | new` command if you want a second one.
+`create ... | new` command to create one anyway.
 
-If a `create` is cut off before SimpleLogin answers, run the same `create`
-again: the alias it already made is saved, and no second one is created.
+If SimpleLogin does not answer in time, the plugin says so. Wait a minute, then
+run the same `create` again: an alias it already made is saved, and no second one
+is created.
 
 Then run `pending` again. Use `pending 2` only if you created nothing.
 
@@ -140,43 +141,43 @@ Use the number from the tracker's `#` column instead of the company name, for
 one company or several (up to 8):
 
 ```bash
-node plugins.mjs run simplelogin notify "draft 53 366 132"
-node plugins.mjs run simplelogin notify "create 53 366 132"
-node plugins.mjs run simplelogin notify "create 132 | qzbrick"
+node plugins.mjs run simplelogin notify "draft 12 27 34"
+node plugins.mjs run simplelogin notify "create 12 27 34"
+node plugins.mjs run simplelogin notify "create 34 | bellmoss"
 ```
 
-- `#53` works too. Status and score do not matter when you ask by number.
+- `#12` works too. Status and score do not matter when you ask by number.
 - Run `draft` first: `create` makes the aliases straight away.
 - A custom name or domain goes with one number at a time, as does `use`.
 - A number that is not in your tracker stops the command before anything is done.
 - A company that already has an alias is skipped and the others are created.
 - SimpleLogin allows 5 new aliases a minute. With more than 5, the plugin
   creates 5 and prints the command for the rest: wait a minute, then run it.
+- If a long list would run past the 15 seconds career-ops allows, the plugin
+  stops and prints the command for the rest.
 
 ### Changing names or domains in one command
 
 Add `=` right after a number:
 
 ```bash
-node plugins.mjs run simplelogin notify "create 366=hexai-jobs 132=@aleeas.com 620=initech@aleeas.com 411"
+node plugins.mjs run simplelogin notify "create 27=hexai-jobs 34=@aleeas.com 61=initech@aleeas.com 48"
 ```
 
 | You type | Result |
 |---|---|
-| `366=hexai-jobs` | new name (the part before the dot), your default domain |
-| `132=@aleeas.com` | usual name, new domain |
-| `620=initech@aleeas.com` | new name and new domain |
-| `411` | no change |
+| `27=hexai-jobs` | new name (the part before the dot), your default domain |
+| `34=@aleeas.com` | usual name, new domain |
+| `61=initech@aleeas.com` | new name and new domain |
+| `48` | no change |
 
 ### What goes after each |
 
 | Command | After the first `\|` | After the second | After the third |
 |---|---|---|---|
 | `default <domain> \| …` | name pattern, such as `jobs.{company}` | forwarding mailbox, such as `you@example.com` | |
-| `create <company> \| …` | name before the dot, such as `hexai-jobs` | domain, such as `aleeas.com` | `new`, to make a second alias |
+| `create <company> \| …` | name before the dot, such as `hexai-jobs` | domain, such as `aleeas.com` | `new`, to create one even if your account already has that name |
 | `use <company> \| …` | the alias you already have | | |
-- If a long list would run past the 15 seconds career-ops allows, the plugin
-  stops and prints the command for the rest.
 
 | Command | What it does |
 |---|---|
@@ -266,8 +267,9 @@ first). This is the text:
   give you an alias myself, use mine. If a command says setup is not done,
   show me the choices it printed and save only the domain I choose. If
   `create` says nothing was created, show me the choices it printed, and add
-  `| new` only if I say so. If a command fails any other way, stop and ask me,
-  and never repeat a failed `create` (run `draft` again);
+  `| new` only if I say so. If it says SimpleLogin did not answer, wait a minute and run that same
+  command once more. If a command fails any other way, stop and ask me, and
+  never repeat a failed `create` (run `draft` again);
   never fall back to the email in `config/profile.yml` or `cv.md` unless I say
   to. This changes only the contact line, never any other fact.
   Use the same alias at account sign-up. Replies in a thread that reached the
@@ -386,11 +388,11 @@ stay.
   so a hyphenated version of that name can be missed. The name as typed is
   always checked.
 - An unknown employer (`?` in the tracker) gets no alias until you give it a
-  label such as `Hays client 132`. When the employer is named, record the same
+  label such as `Agency client 34`. When the employer is named, record the same
   alias under the real name with `use`.
 - Account search matches the alias name, the plugin's note or the `<company>.`
   prefix only. An
-  existing `qzbrick` alias is not found for `Q&Z Brick Management`; record it
+  existing `bellmoss` alias is not found for `Bell & Moss Studio`; record it
   with `use`.
 - If a request times out after the alias was created, the next `draft` finds it.
 - Two runs at once for one company can create two aliases; the first stored one

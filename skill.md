@@ -15,7 +15,7 @@ All run as `node plugins.mjs run simplelogin notify "<command>"`.
 
 | Command | What it does |
 |---|---|
-| `draft 53 366` / `create 53 366` | Tracker numbers work in place of company names |
+| `draft 12 27` / `create 12 27` | Tracker numbers work in place of company names |
 | `help` | How to change a name or domain; lists the domains the account offers |
 | `setup` | Shows the setup steps, the domains the account offers, tagged, and the mailbox |
 | `default <domain> [\| <prefix template> [\| <mailbox>]]` | Saves the default domain |
@@ -67,6 +67,8 @@ and run `add rule confirm` only after they say yes.
 - After creating any alias, run `pending` again. Use `pending 2` only if none
   were created.
 - If a command fails, stop and ask the user. Never substitute another email.
-- If `create` says nothing was created, show the printed choices. After any other
-  failed `create`, run `draft` for that company. Do not repeat `create`.
+- If `create` says SimpleLogin did not answer, wait a minute and run the same
+  `create` once more.
+- If `create` says nothing was created and prints choices, show them. After any
+  other failed `create`, run `draft` for that company. Do not repeat `create`.
 - Batch workers run `draft` with `--dry-run` only, and never create aliases.

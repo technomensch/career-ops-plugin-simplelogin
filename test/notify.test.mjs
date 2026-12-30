@@ -194,14 +194,14 @@ test('proposals come with commands to copy, apostrophes escaped', async () => {
 
 test('draft proposes names from the company and creates nothing', async () => {
   const { run, lines, posted, store } = setup();
-  await run('draft Q&Z Brick | Kong');
+  await run('draft Bell & Moss | Kong');
   assert.deepEqual(lines, [
-    'new: Q&Z Brick -> qzbrick.<word123>@pass.test',
+    'new: Bell & Moss -> bellmoss.<word123>@pass.test',
     'new: Kong -> kong.<word123>@pass.test',
     '',
     'To use a line below: copy it, paste it into the same window, and press Enter.',
     '',
-    `${CMD} "create Q&Z Brick"`,
+    `${CMD} "create Bell & Moss"`,
     `${CMD} "create Kong"`,
     '',
     'Nothing is created or recorded until you run one of these.',
@@ -234,9 +234,9 @@ test('one new company shows one command and points to help', async () => {
 
 test('several numbers name each company beside the create-all command', async () => {
   const { run, lines } = setup({ tracker: NUMBERED });
-  await run('draft 53 300');
-  const i = lines.indexOf('Or create all the new ones at once (53 Globex, 300 Low Co):');
-  assert.equal(lines[i + 2], `${CMD} "create 53 300"`, lines.join('\n'));
+  await run('draft 12 300');
+  const i = lines.indexOf('Or create all the new ones at once (12 Globex, 300 Low Co):');
+  assert.equal(lines[i + 2], `${CMD} "create 12 300"`, lines.join('\n'));
 });
 
 test('help explains changes and lists only the endings the account offers', async () => {
@@ -246,9 +246,9 @@ test('help explains changes and lists only the endings the account offers', asyn
     'Change the name or domain before creating',
     '',
     'All at once, using tracker numbers. Type = right after a number, with no spaces:',
-    `  ${'create 53=acme-jobs'.padEnd(38)}a different first part of the email address (before the dot)`,
-    `  ${'create 53=@other.test'.padEnd(38)}a different ending (after the @)`,
-    `  ${'create 53=acme-jobs@other.test'.padEnd(38)}both`,
+    `  ${'create 12=acme-jobs'.padEnd(38)}a different first part of the email address (before the dot)`,
+    `  ${'create 12=@other.test'.padEnd(38)}a different ending (after the @)`,
+    `  ${'create 12=acme-jobs@other.test'.padEnd(38)}both`,
     '',
     'The endings you can use are these. No others will work:',
     '  pass.test (your default)',
@@ -258,7 +258,7 @@ test('help explains changes and lists only the endings the account offers', asyn
     '  create Acme | acme-jobs | other.test',
     '  In order: the company (as in your tracker), the first part of the email address, the ending.',
     '  To type the | mark, hold Shift and press the \\ key.',
-    '  Add | new at the end to make a second alias for the same company.',
+    '  Add | new at the end to create one even if your account already has that name.',
     '',
     'Use an address you already have:',
     '  use Acme | the-address-you-have',
@@ -282,7 +282,7 @@ test('help works before setup and offline', async () => {
 
 test('an ending the account does not offer is refused with the list', async () => {
   const ENDINGS = 'Use one of these: pass.test, other.test, own.test, passmail.net';
-  for (const [message, done] of [['create Acme | acme | gmail.com', 'created'], ['create 53=@gmail.com', 'created'], ['create 53 132=@gmail.com', 'created'], ['default gmail.com', 'saved']]) {
+  for (const [message, done] of [['create Acme | acme | gmail.com', 'created'], ['create 12=@gmail.com', 'created'], ['create 12 34=@gmail.com', 'created'], ['default gmail.com', 'saved']]) {
     const { run, posted } = setup({ tracker: NUMBERED });
     await assert.rejects(run(message), (err) => {
       assert.equal(err.message, `You can't use "gmail.com". Nothing was ${done}.\n${ENDINGS}`, message);
@@ -295,25 +295,25 @@ test('an ending the account does not offer is refused with the list', async () =
 test('pending offers the same one command with tracker numbers', async () => {
   const { run, lines } = setup({ tracker: NUMBERED });
   await run('pending');
-  assert.ok(lines.includes(`${CMD} "create 53 132 301 #1010 302"`), lines.join('\n'));
+  assert.ok(lines.includes(`${CMD} "create 12 34 301 #1010 302"`), lines.join('\n'));
 });
 
 test('create changes names and domains per number in one command', async () => {
   const { run, posted, lines } = setup({ tracker: NUMBERED });
-  await run('create 53=gl-jobs 132 = @other.test, 300=low@other.test 269');
+  await run('create 12=gl-jobs 34 = @other.test, 300=low@other.test 269');
   assert.deepEqual(posted().map((c) => { const b = JSON.parse(c.opts.body); return [b.alias_prefix, b.signed_suffix]; }), [
-    ['gl-jobs', 'signed-pass'], ['qzbrick', 'signed-other'], ['low', 'signed-other'], ['ottoclient269', 'signed-pass'],
+    ['gl-jobs', 'signed-pass'], ['bellmoss', 'signed-other'], ['low', 'signed-other'], ['ottoclient269', 'signed-pass'],
   ], lines.join('\n'));
   const one = setup({ tracker: NUMBERED });
-  await one.run('create 53=gl-jobs');
+  await one.run('create 12=gl-jobs');
   assert.equal(JSON.parse(one.posted()[0].opts.body).alias_prefix, 'gl-jobs');
 });
 
 test('a bad change stops before anything is created', async () => {
   for (const [message, pattern] of [
-    ['create 53=GL 132', /invalid name "GL"/], ['create 53 132=@nope.test', /You can't use "nope\.test"/],
-    ['create 53= 132', /nothing after =/], ['create 53=a b', /could not read/], ['create 53=a | b', /either = or \|/],
-    ['draft 53=a', /= goes with create/], ['use 53=a | x@pass.test', /= goes with create/],
+    ['create 12=GL 34', /invalid name "GL"/], ['create 12 34=@nope.test', /You can't use "nope\.test"/],
+    ['create 12= 34', /nothing after =/], ['create 12=a b', /could not read/], ['create 12=a | b', /either = or \|/],
+    ['draft 12=a', /= goes with create/], ['use 12=a | x@pass.test', /= goes with create/],
   ]) {
     const { run, posted, store } = setup({ tracker: NUMBERED });
     await assert.rejects(run(message), pattern, message);
@@ -343,7 +343,7 @@ test('no user-facing text names account tiers; limits are left to the SimpleLogi
 
 test('the README says what goes after each pipe', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  for (const need of [/What goes after each \|/, /hold Shift/, /press Enter/, /create 366=hexai-jobs 132=@aleeas\.com/]) assert.match(readme, need);
+  for (const need of [/What goes after each \|/, /hold Shift/, /press Enter/, /create 27=hexai-jobs 34=@aleeas\.com/]) assert.match(readme, need);
 });
 
 test('draft applies the prefix template and shows a bare custom domain', async () => {
@@ -554,8 +554,8 @@ test('pending takes eight at a time and draft refuses more', async () => {
 
 test('create with only a company uses the template prefix', async () => {
   const { run, posted } = setup();
-  await run('create Q&Z Brick');
-  assert.equal(JSON.parse(posted()[0].opts.body).alias_prefix, 'qzbrick');
+  await run('create Bell & Moss');
+  assert.equal(JSON.parse(posted()[0].opts.body).alias_prefix, 'bellmoss');
 });
 
 test('create records the alias it made earlier but never heard back about', async () => {
@@ -587,6 +587,47 @@ test('create does not swap in an earlier alias on a different domain', async () 
   await assert.rejects(run('create Acme | acme | other.test'), /already exists[\s\S]*To reuse it/);
   assert.equal(posted().length, 0);
   assert.equal(existsSync(store), false);
+});
+
+const aborted = Object.assign(new Error('This operation was aborted'), { name: 'AbortError' });
+// Runs with a clock that jumps `ms` forward once the request matching `after` answers.
+const slow = async (ctx, after, ms, work) => {
+  const { now } = Date;
+  const inner = ctx.fetch;
+  let extra = 0;
+  Date.now = () => now() + extra;
+  ctx.fetch = async (url, opts) => { const res = await inner(url, opts); if (url.includes(after)) extra += ms; return res; };
+  try { await work(); } finally { Date.now = now; }
+};
+
+test('a create that gets no answer says the alias may have been made', async () => {
+  const { run } = setup({ fail: aborted });
+  await assert.rejects(run('create Acme'), /did not answer\. The alias may have been made\. Wait a minute, then run the same command again\./);
+});
+
+test('a list cut off by no answer prints the command for the rest', async () => {
+  const tracker = '| # | Company | Score | Status |\n|---|---|---|---|\n| 1 | Acme | 4/5 | Evaluated |\n| 2 | Globex | 4/5 | Evaluated |\n';
+  const { run, lines } = setup({ tracker, fail: aborted });
+  await run('create 1 2');
+  const at = lines.findIndex((l) => /may have been made\. Wait a minute, then run this:/.test(l));
+  assert.notEqual(at, -1);
+  assert.match(lines[at + 1], /notify "create 1 2"/);
+});
+
+test('no create is started when there is too little time left', async () => {
+  const { ctx, run, posted } = setup();
+  await slow(ctx, '/api/v2/mailboxes', 11000, () => assert.rejects(run('create Acme'), /too slow right now\. Nothing was created/));
+  assert.equal(posted().length, 0);
+});
+
+test('each request is limited to the time left', async () => {
+  const { ctx, run, posted } = setup();
+  await slow(ctx, '/api/v2/mailboxes', 6000, () => run('create Acme'));
+  assert.ok(posted()[0].opts.timeoutMs <= 7500);
+});
+
+test('the rule allows one rerun after no answer', async () => {
+  assert.match(ruleText(), /did not answer[\s\S]*once more/);
 });
 
 test('use refuses a disabled alias', async () => {
@@ -868,8 +909,8 @@ test('no command is printed for a name a shell could run', async () => {
 
 test('ordinary punctuation still gets a command', async () => {
   const { run, lines } = setup();
-  await run('draft Q&Z Brick (US), Inc. + Co');
-  assert.ok(lines.includes(`${CMD} "create Q&Z Brick (US), Inc. + Co"`));
+  await run('draft Bell & Moss (US), Inc. + Co');
+  assert.ok(lines.includes(`${CMD} "create Bell & Moss (US), Inc. + Co"`));
 });
 
 test('control and direction characters never reach the terminal', async () => {
@@ -879,13 +920,13 @@ test('control and direction characters never reach the terminal', async () => {
 });
 
 test('an edited name is checked against the account before creating', async () => {
-  const aliases = [{ id: 8, email: 'qzbrick.lantern222@other.test', enabled: true }];
+  const aliases = [{ id: 8, email: 'bellmoss.lantern222@other.test', enabled: true }];
   const a = setup({ aliases });
-  await assert.rejects(a.run('create Q&Z Brick Management | qzbrick'), /already have qzbrick\.lantern222@other\.test/);
+  await assert.rejects(a.run('create Bell & Moss Studio | bellmoss'), /already have bellmoss\.lantern222@other\.test/);
   assert.equal(a.posted().length, 0);
-  assert.ok(a.lines.includes(`${CMD} "use Q&Z Brick Management | qzbrick.lantern222@other.test"`));
-  assert.ok(a.lines.includes(`${CMD} "create Q&Z Brick Management | qzbrick | pass.test | new"`));
-  await a.run('create Q&Z Brick Management | qzbrick | pass.test | new');
+  assert.ok(a.lines.includes(`${CMD} "use Bell & Moss Studio | bellmoss.lantern222@other.test"`));
+  assert.ok(a.lines.includes(`${CMD} "create Bell & Moss Studio | bellmoss | pass.test | new"`));
+  await a.run('create Bell & Moss Studio | bellmoss | pass.test | new');
   assert.equal(a.posted().length, 1);
 });
 
@@ -897,15 +938,15 @@ test('a disabled match is named but not offered for reuse', async () => {
 });
 
 test('a name nobody has is created without extra steps', async () => {
-  const { run, posted } = setup({ aliases: [{ id: 8, email: 'qzbrickfan.x@pass.test', enabled: true }] });
-  await run('create Q&Z Brick Management | qzbrick');
+  const { run, posted } = setup({ aliases: [{ id: 8, email: 'bellmossfan.x@pass.test', enabled: true }] });
+  await run('create Bell & Moss Studio | bellmoss');
   assert.equal(posted().length, 1);
 });
 
 test('an unknown employer never gets or shares an alias', async () => {
   for (const message of ['create ? | agencya', 'use ? | a@pass.test']) {
     const { run, posted, store } = setup();
-    await assert.rejects(run(message), /unknown employer[\s\S]*Agency client 132/);
+    await assert.rejects(run(message), /unknown employer[\s\S]*Agency client 34/);
     assert.equal(posted().length, 0);
     assert.equal(existsSync(store), false);
   }
@@ -917,8 +958,8 @@ test('an unknown employer never gets or shares an alias', async () => {
 
 const NUMBERED = [
   '| # | Company | Via | Score | Status |', '|---|---|---|---|---|',
-  '| 53 | Globex | — | 4.3/5 | Evaluated |',
-  '| 132 | Q&Z Brick | — | 4.2/5 | Evaluated |',
+  '| 12 | Globex | — | 4.3/5 | Evaluated |',
+  '| 34 | Bell & Moss | — | 4.2/5 | Evaluated |',
   '| 269 | ? | Otto | 4.0/5 | Evaluated |',
   '| 300 | Low Co | — | 1.0/5 | SKIP |',
   '| 301 | 1010 | — | 4.0/5 | Evaluated |',
@@ -927,11 +968,11 @@ const NUMBERED = [
 ].join('\n') + '\n';
 
 test('draft takes tracker numbers, with or without #, whatever the score or status', async () => {
-  for (const message of ['draft 53 300', 'draft #53, #300', 'draft 53 | 300']) {
+  for (const message of ['draft 12 300', 'draft #12, #300', 'draft 12 | 300']) {
     const { run, lines, posted } = setup({ tracker: NUMBERED });
     await run(message);
     assert.deepEqual(lines.slice(0, 2), ['new: Globex -> globex.<word123>@pass.test', 'new: Low Co -> lowco.<word123>@pass.test'], message);
-    assert.ok(lines.includes(`${CMD} "create 53 300"`), lines.join('\n'));
+    assert.ok(lines.includes(`${CMD} "create 12 300"`), lines.join('\n'));
     assert.equal(posted().length, 0);
   }
 });
@@ -944,27 +985,27 @@ test('a tracker number with an unknown employer gets the agency label', async ()
 
 test('create and use take a tracker number', async () => {
   const a = setup({ tracker: NUMBERED });
-  await a.run('create 132 | qzbrick');
-  assert.equal(JSON.parse(a.posted()[0].opts.body).alias_prefix, 'qzbrick');
-  assert.match(readFileSync(a.store, 'utf8'), /^Q&Z Brick\t/m);
+  await a.run('create 34 | bellmoss');
+  assert.equal(JSON.parse(a.posted()[0].opts.body).alias_prefix, 'bellmoss');
+  assert.match(readFileSync(a.store, 'utf8'), /^Bell & Moss\t/m);
   const b = setup({ tracker: NUMBERED, aliases: [{ id: 5, email: 'gl@pass.test', enabled: true }] });
-  await b.run('use 53 | gl@pass.test');
+  await b.run('use 12 | gl@pass.test');
   assert.match(readFileSync(b.store, 'utf8'), /^Globex\tgl@pass\.test/m);
 });
 
 test('create takes several tracker numbers and skips the ones it cannot make', async () => {
-  const { run, lines, posted, store } = setup({ tracker: NUMBERED, rows: `${HEADER}\nGlobex\told@pass.test\t1\t2026-01-01\n`, aliases: [{ id: 2, email: 'qzbrick.x@pass.test', enabled: true }] });
-  await run('create 53 132 269');
+  const { run, lines, posted, store } = setup({ tracker: NUMBERED, rows: `${HEADER}\nGlobex\told@pass.test\t1\t2026-01-01\n`, aliases: [{ id: 2, email: 'bellmoss.x@pass.test', enabled: true }] });
+  await run('create 12 34 269');
   assert.deepEqual(posted().map((c) => JSON.parse(c.opts.body).alias_prefix), ['ottoclient269']);
   assert.ok(lines.includes('have: Globex -> old@pass.test'), lines.join('\n'));
-  assert.ok(lines.some((l) => l.startsWith('skipped: Q&Z Brick: you already have qzbrick.x@pass.test')), lines.join('\n'));
+  assert.ok(lines.some((l) => l.startsWith('skipped: Bell & Moss: you already have bellmoss.x@pass.test')), lines.join('\n'));
   assert.ok(lines.includes('created: Otto client 269 -> ottoclient269.word123@pass.test'), lines.join('\n'));
   assert.equal(lines.at(-2), '1 created, 2 not created');
   assert.match(readFileSync(store, 'utf8'), /^Otto client 269\t/m);
 });
 
 test('a number that is not in the tracker stops everything', async () => {
-  for (const message of ['create 53 999', 'draft 53 999']) {
+  for (const message of ['create 12 999', 'draft 12 999']) {
     const { run, calls } = setup({ tracker: NUMBERED });
     await assert.rejects(run(message), /999 is not in your tracker/);
     assert.equal(calls.length, 0);
@@ -972,7 +1013,7 @@ test('a number that is not in the tracker stops everything', async () => {
 });
 
 test('several numbers cannot share a custom name, and there is a limit', async () => {
-  for (const [message, pattern] of [['create 53 132 | jobs', /one tracker number/], ['use 53 132 | a@pass.test', /one tracker number/], ['create 1 2 3 4 5 6 7 8 9', /at most 8/]]) {
+  for (const [message, pattern] of [['create 12 34 | jobs', /one tracker number/], ['use 12 34 | a@pass.test', /one tracker number/], ['create 1 2 3 4 5 6 7 8 9', /at most 8/]]) {
     const { run, calls } = setup({ tracker: NUMBERED });
     await assert.rejects(run(message), pattern);
     assert.equal(calls.length, 0);
@@ -994,12 +1035,12 @@ test('create stops starting new aliases before the time limit and says what is l
   try {
     const fetch = ctx.fetch;
     ctx.fetch = async (url, opts) => { if (url.endsWith('/custom/new')) now += 10000; return fetch(url, opts); };
-    await run('create 53 132 269');
+    await run('create 12 34 269');
   } finally {
     Date.now = real;
   }
   assert.equal(posted().length, 1);
-  assert.ok(lines.includes(`${CMD} "create 132 269"`), lines.join('\n'));
+  assert.ok(lines.includes(`${CMD} "create 34 269"`), lines.join('\n'));
 });
 
 test('create and use end by saying where the address goes', async () => {
@@ -1024,8 +1065,8 @@ test('a rate limit from SimpleLogin says to wait', async () => {
   const one = setup({ fail: limited });
   await assert.rejects(one.run('create Acme'), /rate limiting.*wait a minute/i);
   const many = setup({ tracker: NUMBERED, fail: limited });
-  await many.run('create 53 132');
-  assert.ok(many.lines.includes(`${CMD} "create 53 132"`), many.lines.join('\n'));
+  await many.run('create 12 34');
+  assert.ok(many.lines.includes(`${CMD} "create 12 34"`), many.lines.join('\n'));
 });
 
 test('pending and the saved screen say how to pick by tracker number', async () => {
@@ -1037,7 +1078,7 @@ test('pending and the saved screen say how to pick by tracker number', async () 
   await b.run('default passmail.net');
   assert.ok(b.lines.includes(PICK_NUMBERS), b.lines.join('\n'));
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  assert.match(readme, /notify "create 53 366 132"/);
+  assert.match(readme, /notify "create 12 27 34"/);
 });
 
 test('pending names the rows with an unknown employer and offers a label', async () => {
@@ -1045,12 +1086,12 @@ test('pending names the rows with an unknown employer and offers a label', async
   mkdirSync(path.join(ctx.dataRoot, 'data'), { recursive: true });
   writeFileSync(path.join(ctx.dataRoot, 'data', 'applications.md'), [
     '| # | Company | Via | Score | Status |', '|---|---|---|---|---|',
-    '| 132 | ? | Hays | 4.0/5 | Evaluated |', '| 140 | ? | — | 4.0/5 | Evaluated |',
+    '| 34 | ? | Agency | 4.0/5 | Evaluated |', '| 140 | ? | — | 4.0/5 | Evaluated |',
     '| 141 | ? | Old | 4.0/5 | Applied |',
   ].join('\n'));
   await run('pending');
   assert.deepEqual(lines, [
-    'skipped: tracker #132 has an unknown employer. To give it its own alias:', `${CMD} "create Hays client 132"`,
+    'skipped: tracker #34 has an unknown employer. To give it its own alias:', `${CMD} "create Agency client 34"`,
     'skipped: tracker #140 has an unknown employer. To give it its own alias:', `${CMD} "create Unknown client 140"`,
     'nothing pending',
   ]);
@@ -1150,8 +1191,8 @@ test('new still refuses an alias the plugin already made for the company', async
 });
 
 test('an alias with no random word still counts as the same name', async () => {
-  const { run, posted } = setup({ aliases: [{ id: 5, email: 'qzbrick@own.test', enabled: true }] });
-  await assert.rejects(run('create Q&Z Brick | qzbrick'), /already have qzbrick@own\.test/);
+  const { run, posted } = setup({ aliases: [{ id: 5, email: 'bellmoss@own.test', enabled: true }] });
+  await assert.rejects(run('create Bell & Moss | bellmoss'), /already have bellmoss@own\.test/);
   assert.equal(posted().length, 0);
 });
 
@@ -1167,10 +1208,10 @@ test('skipped rows show on page 1 only and go away once their label is stored', 
   mkdirSync(path.join(ctx.dataRoot, 'data'), { recursive: true });
   const rows = Array.from({ length: 10 }, (_, i) => `| ${i + 1} | Co${i} | — | 4.0/5 | Evaluated |`);
   writeFileSync(path.join(ctx.dataRoot, 'data', 'applications.md'),
-    ['| # | Company | Via | Score | Status |', '|---|---|---|---|---|', ...rows, '| 132 | ? | Hays | 4.0/5 | Evaluated |'].join('\n'));
+    ['| # | Company | Via | Score | Status |', '|---|---|---|---|---|', ...rows, '| 34 | ? | Agency | 4.0/5 | Evaluated |'].join('\n'));
   await run('pending 2');
   assert.ok(!lines.some((l) => l.startsWith('skipped:')));
-  writeFileSync(store, 'Hays client 132\tx@pass.test\n');
+  writeFileSync(store, 'Agency client 34\tx@pass.test\n');
   lines.length = 0;
   await run('pending');
   assert.ok(!lines.some((l) => l.startsWith('skipped:')));
@@ -1228,14 +1269,14 @@ test('an alias recorded for another company is flagged even without a note', asy
 });
 
 test('punctuation in either name does not hide an existing alias', async () => {
-  for (const [have, typed] of [['qz-brick', 'qzbrick'], ['qzbrick', 'qz-brick'], ['q_zbrick', 'qzbrick'], ['qzbr.ick', 'qz_brick'], ['r-tx', 'rtx'], ['rt-x', 'rtx']]) {
+  for (const [have, typed] of [['bell-moss', 'bellmoss'], ['bellmoss', 'bell-moss'], ['bel_lmoss', 'bellmoss'], ['bellm.oss', 'bell_moss'], ['z-qv', 'zqv'], ['zq-v', 'zqv']]) {
     const { run, posted } = setup({ aliases: [{ id: 7, email: `${have}.z9@pass.test`, enabled: true, note: '' }] });
     await assert.rejects(run(`create Zed | ${typed}`), /already have/, `${have} / ${typed}`);
     assert.equal(posted().length, 0, `${have} / ${typed}`);
   }
-  const { run, lines } = setup({ aliases: [{ id: 7, email: 'qz-brick.z9@pass.test', enabled: true, note: '' }] });
-  await run('draft QZBrick');
-  assert.ok(lines.includes('found: QZBrick -> qz-brick.z9@pass.test'), lines.join('\n'));
+  const { run, lines } = setup({ aliases: [{ id: 7, email: 'bell-moss.z9@pass.test', enabled: true, note: '' }] });
+  await run('draft BellMoss');
+  assert.ok(lines.includes('found: BellMoss -> bell-moss.z9@pass.test'), lines.join('\n'));
 });
 
 test('two punctuation marks in an existing alias are still caught at create', async () => {
@@ -1247,11 +1288,11 @@ test('two punctuation marks in an existing alias are still caught at create', as
 test('ignoring punctuation does not match a longer name, and typing is kept as is', async () => {
   const { run, posted } = setup({ aliases: [
     { id: 7, email: 'acme-management.z9@pass.test', enabled: true, note: '' },
-    { id: 8, email: 'qzbrickfan.z9@pass.test', enabled: true, note: '' },
+    { id: 8, email: 'bellmossfan.z9@pass.test', enabled: true, note: '' },
   ] });
   await run('create Zed | acme');
-  await run('create Zed2 | qz-brick');
-  assert.deepEqual(posted().map((c) => JSON.parse(c.opts.body).alias_prefix), ['acme', 'qz-brick']);
+  await run('create Zed2 | bell-moss');
+  assert.deepEqual(posted().map((c) => JSON.parse(c.opts.body).alias_prefix), ['acme', 'bell-moss']);
 });
 
 test('short names are searched without fragments that match everything', async () => {

@@ -49,8 +49,9 @@ const RULE = `- **[R-ALIAS] Per-company email alias.** Every company gets one al
   give you an alias myself, use mine. If a command says setup is not done,
   show me the choices it printed and save only the domain I choose. If
   \`create\` says nothing was created, show me the choices it printed, and add
-  \`| new\` only if I say so. If a command fails any other way, stop and ask me,
-  and never repeat a failed \`create\` (run \`draft\` again);
+  \`| new\` only if I say so. If it says SimpleLogin did not answer, wait a minute and run that same
+  command once more. If a command fails any other way, stop and ask me, and
+  never repeat a failed \`create\` (run \`draft\` again);
   never fall back to the email in \`config/profile.yml\` or \`cv.md\` unless I say
   to. This changes only the contact line, never any other fact.
   Use the same alias at account sign-up. Replies in a thread that reached the
@@ -70,8 +71,18 @@ const USAGE = "usage: 'setup' | 'help' | 'default <domain> [| <prefix template> 
 
 const BAD_KEY = 'SimpleLogin rejected your API key. Create a new one at https://app.simplelogin.io/dashboard/api_key and put it in the .env file in your career-ops folder.';
 
-// Several creates stop here, so the host's 15 second limit never cuts one off.
+// The host stops a plugin after 15 seconds, so requests give up before that and
+// the user is told what happened.
+const DEADLINE_MS = 13500;
+// A new alias is not requested with less time than this left.
+const CREATE_NEEDS_MS = 4000;
+// Several creates stop here, to leave time for the next one.
 const CREATE_BUDGET_MS = 8000;
+const MAYBE_MADE = 'SimpleLogin did not answer. The alias may have been made. Wait a minute, then run the same command again.';
+const NO_ANSWER = 'SimpleLogin did not answer. Nothing was created. Wait a minute, then run the same command again.';
+const TOO_SLOW = 'SimpleLogin is too slow right now. Nothing was created. Wait a minute, then run the same command again.';
+// No reply arrived, or there was no time left to ask.
+class Unanswered extends Error {}
 // A company that cannot be created; the others still can.
 class Refusal extends Error {}
 // SimpleLogin's default limit on new aliases.
@@ -83,7 +94,7 @@ const useNote = (company) => `Use this address on your resume and application fo
 const clean = (s) => s.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
 const key = (s) => clean(s).toLowerCase();
 const slug = (s) => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
-// `qz-brick`, `qz_brick` and `qzbrick` are one name when looking for an existing alias.
+// `bell-moss`, `bell_moss` and `bellmoss` are one name when looking for an existing alias.
 const bare = (s) => s.toLowerCase().replace(/[._-]/g, '');
 // Search text that still finds a name written with punctuation: each mark can
 // break only one piece, so with more pieces than marks one stays whole.
@@ -98,7 +109,7 @@ function pieces(name, count) {
 }
 // career-ops writes `?` for an employer a recruiter has not named.
 const unknown = (company) => !/[\p{L}\p{N}]/u.test(company ?? '');
-const UNKNOWN_HINT = "unknown employer: give it its own label instead, such as 'Agency client 132' (agency name and tracker number)";
+const UNKNOWN_HINT = "unknown employer: give it its own label instead, such as 'Agency client 34' (agency name and tracker number)";
 
 function parse(message) {
   const [, verb, rest = ''] = /^\s*(\S+)\s*([\s\S]*)$/.exec(message) ?? [];
@@ -331,10 +342,14 @@ export default {
       const headers = { Authentication: ctx.env.SIMPLELOGIN_API_KEY };
       if (body) headers['Content-Type'] = 'application/json';
       const res = await ctx.fetch(`${API}${route}`, {
-        method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body), timeoutMs: 10000,
+        method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body),
+        timeoutMs: Math.max(1000, Math.min(10000, DEADLINE_MS - (Date.now() - started))),
       }).catch((err) => {
         if (err.status === 401) throw new Error(BAD_KEY);
         if (err.status === 429) throw Object.assign(new Error(RATE_LIMITED), { status: 429 });
+        if (!err.status && (/^(Abort|Timeout)Error$/.test(err.name) || /aborted|timed? ?out|fetch failed/i.test(err.message))) {
+          throw new Unanswered(body ? MAYBE_MADE : NO_ANSWER);
+        }
         throw err;
       });
       return res.json();
@@ -442,14 +457,14 @@ export default {
       const mine = endings.includes(settings.domain) ? settings.domain : undefined;
       const others = endings.filter((d) => d !== mine);
       const other = others[0] ?? mine ?? 'aleeas.com';
-      const example = (text, means) => `  ${text.padEnd(Math.max(38, `create 53=acme-jobs@${other}`.length + 2))}${means}`;
+      const example = (text, means) => `  ${text.padEnd(Math.max(38, `create 12=acme-jobs@${other}`.length + 2))}${means}`;
       for (const line of [
         'Change the name or domain before creating',
         '',
         'All at once, using tracker numbers. Type = right after a number, with no spaces:',
-        example('create 53=acme-jobs', 'a different first part of the email address (before the dot)'),
-        example(`create 53=@${other}`, 'a different ending (after the @)'),
-        example(`create 53=acme-jobs@${other}`, 'both'),
+        example('create 12=acme-jobs', 'a different first part of the email address (before the dot)'),
+        example(`create 12=@${other}`, 'a different ending (after the @)'),
+        example(`create 12=acme-jobs@${other}`, 'both'),
         '',
         ...(endings.length ? [
           'The endings you can use are these. No others will work:',
@@ -461,7 +476,7 @@ export default {
         `  create Acme | acme-jobs | ${other}`,
         '  In order: the company (as in your tracker), the first part of the email address, the ending.',
         '  To type the | mark, hold Shift and press the \\ key.',
-        '  Add | new at the end to make a second alias for the same company.',
+        '  Add | new at the end to create one even if your account already has that name.',
         '',
         'Use an address you already have:',
         '  use Acme | the-address-you-have',
@@ -526,7 +541,7 @@ export default {
     let entries = [];
     if (['draft', 'create', 'use'].includes(verb)) {
       const names = (verb === 'draft' ? parts : parts.slice(0, 1)).map(joinChanges);
-      for (const e of names) if (/^#?\d[\d#\s,]*=/.test(e) && !NUMBERS.test(e)) throw new Error(`could not read "${e}": write numbers separated by spaces, with any change right after =, for example 53=jobs 132=@aleeas.com`);
+      for (const e of names) if (/^#?\d[\d#\s,]*=/.test(e) && !NUMBERS.test(e)) throw new Error(`could not read "${e}": write numbers separated by spaces, with any change right after =, for example 12=jobs 34=@aleeas.com`);
       const count = names.reduce((n, e) => n + (NUMBERS.test(e) ? tokensOf(e).length : 1), 0);
       if (verb !== 'draft' && count > 1 && (parts.length > 1 || verb === 'use')) throw new Error(`a name, domain or address goes with one tracker number: run '${verb}' for each`);
       if (count > MAX_DRAFT) throw new Error(`${verb} takes at most ${MAX_DRAFT} companies at a time`);
@@ -683,6 +698,7 @@ export default {
       mailboxes ??= (await call('/api/v2/mailboxes')).mailboxes;
       const mailbox = mailboxes.find((m) => m.verified && (settings.mailbox ? m.email === settings.mailbox : m.default));
       if (!mailbox) throw new Error(`mailbox ${settings.mailbox || '(default)'} not found or not verified`);
+      if (DEADLINE_MS - (Date.now() - started) < CREATE_NEEDS_MS) throw new Unanswered(TOO_SLOW);
       const alias = await call('/api/v3/alias/custom/new', {
         alias_prefix: value, signed_suffix: suffix.signed_suffix, mailbox_ids: [mailbox.id], note: noteFor(company),
       });
@@ -737,6 +753,7 @@ export default {
         if (email) { made++; ctx.log(`created: ${name} -> ${email}`); }
       } catch (err) {
         if (err.status === 429) { rest(wait); break; }
+        if (err instanceof Unanswered) { rest(err.message.replace('run the same command again.', 'run this:')); break; }
         if (!(err instanceof Refusal)) throw err;
         ctx.log(`skipped: ${name}: ${err.message}`);
       }
